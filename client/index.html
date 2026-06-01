@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDC Cluster Chat — Group 6B</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#1a1a2e;color:#eee;display:flex;height:100vh;overflow:hidden}
+
+/* ── LOGIN ── */
+#login-screen{position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);display:flex;align-items:center;justify-content:center;z-index:200;flex-direction:column;gap:12px}
+#login-screen h1{font-size:2rem;color:#e94560;letter-spacing:2px;text-align:center}
+#login-screen .sub{color:#aaa;font-size:.85rem;text-align:center;margin-bottom:4px}
+#login-box{background:#16213e;border:1px solid #0f3460;border-radius:16px;padding:28px 24px;width:380px;display:flex;flex-direction:column;gap:16px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#login-box label{font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:1px}
+#name-input{background:#0f3460;border:1.5px solid #1a4a7a;border-radius:8px;padding:11px 14px;font-size:15px;color:#eee;outline:none;transition:border-color .2s;width:100%}
+#name-input:focus{border-color:#e94560}
+.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.room-btn{background:#0f3460;border:2px solid #1a4a7a;border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all .2s;color:#eee}
+.room-btn:hover{border-color:#e94560;background:#1a2a4a}
+.room-btn.selected{border-color:#e94560;background:#e94560;color:#fff}
+.room-btn .ri{font-size:1.4rem;display:block;margin-bottom:4px}
+.room-btn .rn{font-size:13px;font-weight:600;display:block}
+.room-btn .rd{font-size:10px;opacity:.7;display:block;margin-top:2px}
+#login-error{color:#e94560;font-size:12px;display:none;text-align:center}
+#join-btn{background:#e94560;color:#fff;border:none;border-radius:8px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s;width:100%}
+#join-btn:hover{background:#c73652}
+
+/* ── APP LAYOUT ── */
+#app{display:none;flex:1;overflow:hidden}
+#sidebar{width:210px;background:#16213e;border-right:1px solid #0f3460;display:flex;flex-direction:column;flex-shrink:0}
+#sb-top{padding:16px 14px;border-bottom:1px solid #0f3460}
+#sb-top h2{font-size:.95rem;color:#e94560;letter-spacing:1px}
+#sb-badge{font-size:10px;color:#aaa;margin-top:3px}
+#sb-rooms-label{padding:12px 14px 6px;font-size:10px;color:#666;text-transform:uppercase;letter-spacing:1px}
+#room-list{list-style:none;padding:0 8px;flex-shrink:0}
+#room-list li{padding:10px 12px;cursor:pointer;border-radius:8px;margin-bottom:3px;display:flex;align-items:center;gap:8px;transition:all .2s;color:#aaa;font-size:13px}
+#room-list li:hover{background:#0f3460;color:#eee}
+#room-list li.active{background:#e94560;color:#fff}
+#online-box{padding:12px 14px;border-top:1px solid #0f3460;margin-top:auto}
+#online-title{font-size:10px;color:#666;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+#online-list{list-style:none;max-height:120px;overflow-y:auto}
+#online-list li{font-size:12px;color:#aaa;padding:3px 0;display:flex;align-items:center;gap:6px}
+#online-list li .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+#stats-btn{margin:10px;background:#0f3460;border:1px solid #1a4a7a;color:#aaa;border-radius:8px;padding:8px;font-size:12px;cursor:pointer;text-align:center;transition:all .2s}
+#stats-btn:hover{background:#e94560;color:#fff;border-color:#e94560}
+
+/* ── CHAT AREA ── */
+#chat-area{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#chat-header{background:#16213e;border-bottom:1px solid #0f3460;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+#room-info{display:flex;align-items:center;gap:10px}
+#h-icon{font-size:1.3rem}
+#h-title{font-size:1rem;font-weight:600}
+#h-desc{font-size:11px;color:#888;margin-top:2px}
+#user-badge{font-size:12px;color:#aaa;background:#0f3460;padding:4px 12px;border-radius:20px}
+
+#messages{flex-grow:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:2px}
+#messages::-webkit-scrollbar{width:4px}
+#messages::-webkit-scrollbar-thumb{background:#0f3460;border-radius:2px}
+
+/* message bubbles */
+.msg-wrap{display:flex;flex-direction:column;max-width:75%}
+.msg-wrap.new-group{margin-top:14px}
+.msg-wrap.grouped{margin-top:2px}
+.msg-meta{display:flex;align-items:baseline;gap:8px;margin-bottom:3px}
+.msg-author{font-size:12px;font-weight:700}
+.msg-time{font-size:10px;color:#555}
+.msg-bubble{background:#16213e;border:1px solid #0f3460;padding:9px 13px;border-radius:0 12px 12px 12px;font-size:14px;line-height:1.5;cursor:pointer;position:relative;transition:background .15s;word-break:break-word}
+.msg-bubble:hover{background:#1e2d4a}
+.msg-bubble:hover .reply-btn{display:flex}
+.msg-actions{position:absolute;right:-88px;top:50%;transform:translateY(-50%);display:none;gap:4px;align-items:center}
+.msg-bubble:hover .msg-actions{display:flex}
+.action-btn{background:#1a2a4a;color:#aaa;border:1px solid #0f3460;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;transition:all .15s;flex-shrink:0}
+.action-btn:hover{background:#e94560;color:#fff;border-color:#e94560}
+.action-btn.del:hover{background:#c0392b;border-color:#c0392b}
+.msg-edited{font-size:10px;color:#555;font-style:italic;margin-left:4px}
+.msg-deleted{color:#555;font-style:italic;font-size:13px;padding:6px 0}
+
+/* notification (join/leave) */
+.msg-notif{align-self:center;background:rgba(233,69,96,.08);border:1px solid rgba(233,69,96,.15);color:#e94560;font-size:11px;font-style:italic;padding:4px 16px;border-radius:20px;margin:4px 0}
+
+/* history divider */
+.divider{align-self:center;color:#444;font-size:11px;padding:3px 12px;background:#16213e;border:1px solid #0f3460;border-radius:8px;margin:8px 0}
+
+/* reply quote inside bubble */
+.reply-quote{background:rgba(233,69,96,.07);border-left:3px solid #e94560;border-radius:4px;padding:5px 9px;margin-bottom:7px;font-size:12px}
+.reply-quote .qa{font-weight:700;font-size:11px;color:#e94560;display:block;margin-bottom:1px}
+.reply-quote .qt{color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;display:block}
+
+/* typing bar */
+#typing-bar{padding:5px 20px;font-size:12px;color:#777;min-height:22px}
+.typing-dots span{display:inline-block;width:4px;height:4px;border-radius:50%;background:#aaa;margin:0 1px;animation:bounce .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* reply bar */
+#reply-bar{display:none;background:#16213e;border-top:1px solid #0f3460;padding:8px 16px;align-items:center;gap:10px}
+#reply-bar.active{display:flex}
+#rbc{flex-grow:1;border-left:3px solid #e94560;padding-left:8px}
+#rba{font-size:11px;font-weight:700;color:#e94560;display:block}
+#rbt{font-size:12px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;display:block}
+#reply-cancel{background:none;border:none;color:#666;font-size:18px;cursor:pointer;padding:0 4px}
+#reply-cancel:hover{color:#eee}
+
+/* input form */
+#form{background:#16213e;border-top:1px solid #0f3460;padding:12px 16px;display:flex;align-items:center;gap:10px}
+#msg-input{flex-grow:1;background:#0f3460;border:1.5px solid #1a4a7a;border-radius:25px;padding:11px 18px;font-size:14px;color:#eee;outline:none;transition:border-color .2s}
+#msg-input:focus{border-color:#e94560}
+#msg-input::placeholder{color:#555}
+#send-btn{background:#e94560;border:none;width:44px;height:44px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+#send-btn:hover{background:#c73652;transform:scale(1.08)}
+#send-btn svg{fill:#fff;width:18px;height:18px}
+
+/* stats modal */
+#stats-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;align-items:center;justify-content:center}
+#stats-modal.open{display:flex}
+#stats-box{background:#16213e;border:1px solid #0f3460;border-radius:16px;padding:28px;width:320px}
+#stats-box h3{color:#e94560;margin-bottom:18px;font-size:1rem;letter-spacing:1px}
+.sr{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #0f3460;font-size:13px}
+.sr:last-of-type{border-bottom:none}
+.sl{color:#aaa}.sv{color:#eee;font-weight:600}
+#close-stats{margin-top:16px;width:100%;background:#e94560;color:#fff;border:none;border-radius:8px;padding:10px;cursor:pointer;font-size:14px}
+#close-stats:hover{background:#c73652}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <h1>PDC CLUSTER CHAT</h1>
+  <p class="sub">WebSockets · Redis Cluster · Docker · Nginx · Group 6B</p>
+  <div id="login-box">
+    <div>
+      <label>Your Name</label>
+      <input id="name-input" type="text" placeholder="e.g. Ayesha" maxlength="30" autocomplete="off" style="margin-top:6px"/>
+    </div>
+    <div>
+      <label style="display:block;margin-bottom:8px">Choose a Room</label>
+      <div class="room-grid">
+        <div class="room-btn selected" data-room="general">
+          <span class="ri">🌐</span>
+          <span class="rn">general</span>
+          <span class="rd">Main chat</span>
+        </div>
+        <div class="room-btn" data-room="tech">
+          <span class="ri">💻</span>
+          <span class="rn">tech</span>
+          <span class="rd">Code & tools</span>
+        </div>
+        <div class="room-btn" data-room="random">
+          <span class="ri">🎲</span>
+          <span class="rn">random</span>
+          <span class="rd">Off-topic</span>
+        </div>
+        <div class="room-btn" data-room="distributed-systems">
+          <span class="ri">⚙️</span>
+          <span class="rn">distributed</span>
+          <span class="rd">PDC project</span>
+        </div>
+      </div>
+    </div>
+    <span id="login-error">Please enter your name.</span>
+    <button id="join-btn">Join Chat →</button>
+  </div>
+</div>
+
+<!-- STATS MODAL -->
+<div id="stats-modal">
+  <div id="stats-box">
+    <h3>📊 LIVE SERVER STATS</h3>
+    <div class="sr"><span class="sl">Active Connections</span><span class="sv" id="s-conn">—</span></div>
+    <div class="sr"><span class="sl">Total Messages</span><span class="sv" id="s-msg">—</span></div>
+    <div class="sr"><span class="sl">Server Uptime</span><span class="sv" id="s-up">—</span></div>
+    <div class="sr"><span class="sl">Redis Mode</span><span class="sv" id="s-redis">—</span></div>
+    <div class="sr"><span class="sl">Server ID</span><span class="sv" id="s-srv">—</span></div>
+    <div class="sr"><span class="sl">Server PID</span><span class="sv" id="s-pid">—</span></div>
+    <button id="close-stats">Close</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div id="sb-top">
+      <h2>PDC CHAT</h2>
+      <div id="sb-badge">Connecting...</div>
+    </div>
+    <div id="sb-rooms-label">Rooms</div>
+    <ul id="room-list"></ul>
+    <div id="online-box">
+      <div id="online-title">Online in this room</div>
+      <ul id="online-list"></ul>
+    </div>
+    <div id="stats-btn">📊 Live Stats</div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat-area">
+    <div id="chat-header">
+      <div id="room-info">
+        <span id="h-icon">🌐</span>
+        <div>
+          <div id="h-title">general</div>
+          <div id="h-desc">Main chat</div>
+        </div>
+      </div>
+      <div id="user-badge"></div>
+    </div>
+
+    <ul id="messages"></ul>
+    <div id="typing-bar"></div>
+
+    <div id="reply-bar">
+      <div id="rbc"><span id="rba"></span><span id="rbt"></span></div>
+      <button id="reply-cancel">✕</button>
+    </div>
+
+    <form id="form">
+      <input id="msg-input" autocomplete="off" placeholder="Type a message..."/>
+      <button id="send-btn" type="submit">
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+// ── Room config ──────────────────────────────────────────────────────
+const ROOMS = {
+  'general':             { icon:'🌐', desc:'Main chat' },
+  'tech':                { icon:'💻', desc:'Code & tools' },
+  'random':              { icon:'🎲', desc:'Off-topic' },
+  'distributed-systems': { icon:'⚙️', desc:'PDC project' }
+};
+
+// ── Elements ─────────────────────────────────────────────────────────
+const loginScreen = document.getElementById('login-screen');
+const app         = document.getElementById('app');
+const nameInput   = document.getElementById('name-input');
+const joinBtn     = document.getElementById('join-btn');
+const loginError  = document.getElementById('login-error');
+const msgList     = document.getElementById('messages');
+const form        = document.getElementById('form');
+const msgInput    = document.getElementById('msg-input');
+const typingBar   = document.getElementById('typing-bar');
+const replyBar    = document.getElementById('reply-bar');
+const rba         = document.getElementById('rba');
+const rbt         = document.getElementById('rbt');
+const replyCancel = document.getElementById('reply-cancel');
+const roomList    = document.getElementById('room-list');
+const onlineList  = document.getElementById('online-list');
+const statsBtn    = document.getElementById('stats-btn');
+const statsModal  = document.getElementById('stats-modal');
+const closeStats  = document.getElementById('close-stats');
+const sbBadge     = document.getElementById('sb-badge');
+const userBadge   = document.getElementById('user-badge');
+
+// ── State ─────────────────────────────────────────────────────────────
+let username     = null;
+let currentRoom  = 'general';
+let selectedRoom = 'general';
+let myColor      = randomHSL();
+let replyTo      = null;
+let typingTimer  = null;
+let typingUsers  = {};
+let lastUser     = null;
+let lastTime     = null;
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function randomHSL() {
+  return `hsl(${Math.floor(Math.random()*360)},65%,62%)`;
+}
+function formatTime(iso) {
+  return iso ? new Date(iso).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : '';
+}
+function formatUptime(s) {
+  const m=Math.floor(s/60), h=Math.floor(m/60);
+  return h>0 ? `${h}h ${m%60}m` : m>0 ? `${m}m ${s%60}s` : `${s}s`;
+}
+
+// ── Build sidebar room list ───────────────────────────────────────────
+Object.entries(ROOMS).forEach(([room, info]) => {
+  const li = document.createElement('li');
+  li.dataset.room = room;
+  li.innerHTML = `<span>${info.icon}</span>${room}`;
+  li.addEventListener('click', () => switchRoom(room));
+  roomList.appendChild(li);
+});
+
+function setActiveRoom(room) {
+  document.querySelectorAll('#room-list li').forEach(li =>
+    li.classList.toggle('active', li.dataset.room === room));
+  document.getElementById('h-icon').textContent = ROOMS[room].icon;
+  document.getElementById('h-title').textContent = room;
+  document.getElementById('h-desc').textContent  = ROOMS[room].desc;
+  msgInput.placeholder = `Message in #${room}...`;
+}
+
+// ── Login room buttons ────────────────────────────────────────────────
+document.querySelectorAll('.room-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.room-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedRoom = btn.dataset.room;
+  });
+});
+
+// ── Join ──────────────────────────────────────────────────────────────
+nameInput.addEventListener('keydown', e => { if(e.key==='Enter') joinBtn.click(); });
+joinBtn.addEventListener('click', () => {
+  const name = nameInput.value.trim();
+  if (!name) { loginError.style.display='block'; nameInput.focus(); return; }
+  username    = name;
+  currentRoom = selectedRoom;
+  loginError.style.display = 'none';
+  loginScreen.style.display = 'none';
+  app.style.display = 'flex';
+  userBadge.textContent = `👤 ${username}`;
+  setActiveRoom(currentRoom);
+  socket.emit('join', { username, room: currentRoom, color: myColor });
+  msgInput.focus();
+});
+
+// ── Switch room ───────────────────────────────────────────────────────
+function switchRoom(room) {
+  if (room === currentRoom) return;
+  currentRoom = room;
+  msgList.innerHTML = '';
+  lastUser = null; lastTime = null;
+  typingUsers = {}; typingBar.innerHTML = '';
+  clearReply();
+  setActiveRoom(room);
+  socket.emit('switch_room', { room });
+}
+
+// ── Reply ─────────────────────────────────────────────────────────────
+function setReply(user, text) {
+  replyTo = { user, text };
+  rba.textContent = user;
+  rbt.textContent = text;
+  replyBar.classList.add('active');
+  msgInput.focus();
+}
+function clearReply() {
+  replyTo = null;
+  replyBar.classList.remove('active');
+}
+replyCancel.addEventListener('click', clearReply);
+
+// ── Render message ────────────────────────────────────────────────────
+function renderMessage(data) {
+  if (data.isSystem) {
+    const div = document.createElement('div');
+    div.className = 'msg-notif';
+    div.textContent = data.text;
+    msgList.appendChild(div);
+    return;
+  }
+
+  const now     = new Date(data.time);
+  const grouped = data.user === lastUser
+    && lastTime && (now - lastTime) < 5 * 60 * 1000;
+  lastUser = data.user;
+  lastTime = now;
+
+  const wrap = document.createElement('div');
+  wrap.className = `msg-wrap ${grouped ? 'grouped' : 'new-group'}`;
+  if (data.id) wrap.dataset.msgId = data.id;
+
+  let replyHTML = '';
+  if (data.replyTo) {
+    replyHTML = `<div class="reply-quote">
+      <span class="qa">${data.replyTo.user}</span>
+      <span class="qt">${data.replyTo.text}</span>
+    </div>`;
+  }
+
+  const isOwn  = data.user === username;
+  const editBtn  = isOwn ? `<button class="action-btn edit-btn" title="Edit">✏️</button>` : '';
+  const delBtn   = isOwn ? `<button class="action-btn del" title="Delete">🗑</button>` : '';
+  const replyBtn = `<button class="action-btn reply-btn" title="Reply">↩</button>`;
+  const editedTag = data.edited ? `<span class="msg-edited">(edited)</span>` : '';
+
+  wrap.innerHTML = `
+    ${!grouped ? `<div class="msg-meta">
+      <span class="msg-author" style="color:${data.color||'#e94560'}">${data.user}</span>
+      <span class="msg-time">${formatTime(data.time)}</span>
+      ${editedTag}
+    </div>` : ''}
+    <div class="msg-bubble" data-msg-id="${data.id||''}" data-msg-user="${data.user}" data-msg-text="${encodeURIComponent(data.text||'')}">
+      ${replyHTML}
+      <span class="msg-text">${data.text}</span>
+      ${grouped ? `<span style="font-size:10px;color:#444;float:right;margin-left:8px">${formatTime(data.time)}</span>${editedTag}` : ''}
+      <span class="msg-actions">${replyBtn}${editBtn}${delBtn}</span>
+    </div>`;
+
+  wrap.querySelector('.reply-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    setReply(data.user, data.text);
+  });
+  wrap.querySelector('.msg-bubble').addEventListener('click', () =>
+    setReply(data.user, data.text));
+
+  if (isOwn) {
+    wrap.querySelector('.edit-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      const msgId   = data.id;
+      const current = decodeURIComponent(wrap.querySelector('.msg-bubble').dataset.msgText);
+      const newText = prompt('Edit your message:', current);
+      if (newText && newText.trim() && newText.trim() !== current) {
+        socket.emit('edit_message', { msgId, newText: newText.trim(), room: currentRoom });
+      }
+    });
+    wrap.querySelector('.del').addEventListener('click', e => {
+      e.stopPropagation();
+      if (confirm('Delete this message?')) {
+        socket.emit('delete_message', { msgId: data.id, room: currentRoom });
+      }
+    });
+  }
+
+  msgList.appendChild(wrap);
+}
+
+// ── Socket: history ───────────────────────────────────────────────────
+socket.on('history', ({ room, messages: history }) => {
+  if (room !== currentRoom) return;
+  msgList.innerHTML = '';
+  lastUser = null; lastTime = null;
+
+  if (history.length > 0) {
+    const d1 = document.createElement('div');
+    d1.className = 'divider';
+    d1.textContent = `── ${history.length} previous messages ──`;
+    msgList.appendChild(d1);
+    history.forEach(m => renderMessage(m));
+    const d2 = document.createElement('div');
+    d2.className = 'divider';
+    d2.textContent = '── live ──';
+    msgList.appendChild(d2);
+  } else {
+    const empty = document.createElement('div');
+    empty.className = 'divider';
+    empty.textContent = `── No messages yet in #${room} ──`;
+    msgList.appendChild(empty);
+  }
+  msgList.scrollTop = msgList.scrollHeight;
+});
+
+// ── Socket: live message ──────────────────────────────────────────────
+socket.on('message', data => {
+  renderMessage(data);
+  msgList.scrollTop = msgList.scrollHeight;
+});
+
+// ── Socket: notification (join/leave) ─────────────────────────────────
+socket.on('notification', text => {
+  const div = document.createElement('div');
+  div.className = 'msg-notif';
+  div.textContent = text;
+  msgList.appendChild(div);
+  msgList.scrollTop = msgList.scrollHeight;
+});
+
+// ── Socket: user info ─────────────────────────────────────────────────
+socket.on('user_info', ({ serverId, redisMode }) => {
+  sbBadge.textContent = `Server #${serverId} · ${redisMode}`;
+});
+
+// ── Socket: room users ────────────────────────────────────────────────
+socket.on('room_update', users => {
+  onlineList.innerHTML = '';
+  users.forEach(u => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="dot" style="background:${u.color}"></span>${u.username}`;
+    onlineList.appendChild(li);
+  });
+});
+
+// ── Socket: typing ────────────────────────────────────────────────────
+socket.on('typing_update', ({ username: u, isTyping }) => {
+  if (isTyping) typingUsers[u] = true;
+  else delete typingUsers[u];
+  const users = Object.keys(typingUsers);
+  typingBar.innerHTML = users.length
+    ? `${users.join(', ')} ${users.length===1?'is':'are'} typing
+       <span class="typing-dots"><span></span><span></span><span></span></span>`
+    : '';
+});
+
+// ── Socket: stats ─────────────────────────────────────────────────────
+socket.on('stats', data => {
+  document.getElementById('s-conn').textContent  = data.totalConnections;
+  document.getElementById('s-msg').textContent   = data.totalMessages;
+  document.getElementById('s-up').textContent    = formatUptime(data.uptime);
+  document.getElementById('s-redis').textContent = data.redisMode;
+  document.getElementById('s-srv').textContent   = `#${data.serverId}`;
+  document.getElementById('s-pid').textContent   = data.serverPID;
+});
+
+// ── Socket: message edited ────────────────────────────────────────────
+socket.on('message_edited', ({ msgId, newText, editedAt }) => {
+  const wrap   = msgList.querySelector(`[data-msg-id="${msgId}"]`);
+  if (!wrap) return;
+  const bubble = wrap.querySelector('.msg-bubble');
+  const span   = bubble.querySelector('.msg-text');
+  if (span) span.textContent = newText;
+  bubble.dataset.msgText = encodeURIComponent(newText);
+  // Add (edited) tag if not already there
+  const meta = wrap.querySelector('.msg-meta');
+  if (meta && !meta.querySelector('.msg-edited')) {
+    meta.insertAdjacentHTML('beforeend', '<span class="msg-edited">(edited)</span>');
+  }
+});
+
+// ── Socket: message deleted ───────────────────────────────────────────
+socket.on('message_deleted', ({ msgId }) => {
+  const wrap = msgList.querySelector(`[data-msg-id="${msgId}"]`);
+  if (!wrap) return;
+  const bubble = wrap.querySelector('.msg-bubble');
+  bubble.innerHTML = '<span class="msg-deleted">🗑 Message deleted</span>';
+  bubble.style.opacity = '0.5';
+  wrap.dataset.msgId = '';
+});
+
+// ── Send message ──────────────────────────────────────────────────────
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const text = msgInput.value.trim();
+  if (!text || !username) return;
+  socket.emit('send_message', {
+    content: text,
+    room: currentRoom,
+    replyTo: replyTo || null
+  });
+  msgInput.value = '';
+  clearReply();
+  clearTimeout(typingTimer);
+  socket.emit('typing', { room: currentRoom, isTyping: false });
+});
+
+// ── Typing detection ──────────────────────────────────────────────────
+msgInput.addEventListener('input', () => {
+  socket.emit('typing', { room: currentRoom, isTyping: true });
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() =>
+    socket.emit('typing', { room: currentRoom, isTyping: false }), 2000);
+});
+
+// ── Stats modal ───────────────────────────────────────────────────────
+statsBtn.addEventListener('click', () => {
+  socket.emit('get_stats');
+  statsModal.classList.add('open');
+});
+closeStats.addEventListener('click', () => statsModal.classList.remove('open'));
+statsModal.addEventListener('click', e => {
+  if (e.target === statsModal) statsModal.classList.remove('open');
+});
+</script>
+</body>
+</html>

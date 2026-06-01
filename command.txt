@@ -1,0 +1,12 @@
+start:
+docker-compose down -v
+docker-compose down
+if restart:
+docker-compose down
+docker-compose up --build --no-pull
+docker-compose up --build 
+Then in a new terminal for scalability and testing
+npm install socket.io-client
+node tests/scalability_test.js
+node tests/scalability_test.js --clients 100 --messages 10
+node tests/scalability_test.js --clients 200 --messages 5
